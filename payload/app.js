@@ -92,7 +92,7 @@ omoComposerToggle.setAttribute(TOGGLE_ATTRIBUTE, "");
 // would silently render nothing. The path below is the same artwork as their
 // chevron-down, minus the 180° rotation that makes it point down.
 omoComposerToggle.innerHTML = `
-  <span data-omo-face="composer">Toggle composer</span>
+  <span data-omo-face="composer">toggle composer</span>
   <svg data-omo-face="composer" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 9.5L8 6.5L11.5 9.5" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"/></svg>
   <svg data-omo-face="collapse" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="#opencode-v2-icon-chevron-down"></use></svg>
 `;
