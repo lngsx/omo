@@ -197,3 +197,12 @@ files:
       key_concepts:
         - upstream web UI internals
         - session cookie derivation from Host
+
+  - - .agents/skills/opencode-webui-upstream-blueprint/SKILL.md
+    - Skill: how OpenCode's web UI renders the parts omo touches
+    - light
+    - purpose: Load before exploring opencode/ for the session header or composer. Maps the upstream DOM, its gates, and exploration gotchas; references/selectors.md holds the exact selectors, snippets, and anchors.
+      key_concepts:
+        - header desktop-only at 768px; composer dock on both; touch bar coarse-pointer only
+        - composer form path: dock → composer-face → form[data-component="composer"]
+        - opencode-color-scheme key

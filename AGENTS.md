@@ -27,6 +27,8 @@ Use Bun and anything that comes with it. Keep it as minimal as possible. Suggest
 
   `git clone --depth 1 --branch dev https://github.com/anomalyco/opencode.git opencode && rm -rf opencode/.git`
 
+- Before exploring that source for the session header or composer, load the `opencode-webui-upstream-blueprint` skill. After a change that needed real source digging, add or fix a short selector entry in its `references/selectors.md` only if genuinely reusable; keep the edit minimal.
+
 - The agent may ask the user to run a JS snippet in the Firefox console and paste the output.
 - The user may provide annotated screenshots; ask for one when a UI fix isn't landing.
 - No browser MCP, by design.
