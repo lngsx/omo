@@ -99,28 +99,40 @@ omoComposerToggle.innerHTML = `
 
 // Write the state only when it changed: the observer below runs on every DOM
 // batch, and rewriting the same value would invalidate styles for nothing.
-// No bar or no dock means folding does not apply here (a desktop never has a
-// bar, the landing screen never has a dock), so the attribute is cleared.
+// No form or no dock means folding does not apply here (the landing screen has
+// no dock, a permission prompt replaces the form), so the attribute is cleared.
 function apply() {
   const root = document.documentElement;
-  const applies = !!bar?.isConnected && !!dock?.isConnected;
-  const value = expanded ? "open" : "collapsed";
-  const label = expanded ? "Collapse composer" : "Open composer";
+
+  // Folding applies wherever a session composer exists. On phones the touch bar
+  // is part of the test; on desktop there is no touch bar, so the dock and its
+  // form are the whole test. The attribute is cleared where neither is present
+  // (landing screen, a dock swapped for a permission prompt).
+  const applies = !!form?.isConnected && !!dock?.isConnected;
 
   if (!applies) {
     if (root.hasAttribute(STATE_ATTRIBUTE)) root.removeAttribute(STATE_ATTRIBUTE);
     return;
   }
 
-  // One button, two homes. Folded it lives in our bar as the prompt; open it
-  // returns to OpenCode's bar as the small chevron. Appending a connected node
-  // moves it, listeners intact, so this is cheaper and safer than cloning.
-  const home = expanded ? bar : omoBar;
+  // Mobile only: the one toggle moves between our bar and theirs, so leave it
+  // alone when no touch bar is on screen (desktop has the header toggle instead).
+  if (bar?.isConnected) {
+    const label = expanded ? "Collapse composer" : "Open composer";
+    const home = expanded ? bar : omoBar;
 
-  if (omoComposerToggle.parentElement !== home) home.append(omoComposerToggle);
+    if (omoComposerToggle.parentElement !== home) home.append(omoComposerToggle);
+    if (omoComposerToggle.getAttribute("aria-label") !== label) omoComposerToggle.setAttribute("aria-label", label);
+  }
+
+  // Desktop: the header toggle wears the open state as a pressed segment, the
+  // same `aria-pressed` the scheme segments use, so one attribute paints both.
+  const pressed = String(expanded);
+  if (desktopToggle.getAttribute("aria-pressed") !== pressed) desktopToggle.setAttribute("aria-pressed", pressed);
+
+  const value = expanded ? "open" : "collapsed";
 
   if (root.getAttribute(STATE_ATTRIBUTE) !== value) root.setAttribute(STATE_ATTRIBUTE, value);
-  if (omoComposerToggle.getAttribute("aria-label") !== label) omoComposerToggle.setAttribute("aria-label", label);
 }
 
 // Fold or unfold. Folding hides the editor, so its focus goes first or the
@@ -244,10 +256,33 @@ function createColorSchemeGroup() {
   return group;
 }
 
+// The desktop composer toggle: a fourth segment leading the header group. Phones
+// already have a toggle in the omo bar; desktop has no touch bar, so this is its
+// only way to fold the composer. Same Tabler drawing as the omo bar's prompt,
+// on the same 24-unit grid the scheme faces use.
+const DESKTOP_TOGGLE_ATTRIBUTE = "data-omo-desktop-composer-toggle";
+
+const desktopToggle = document.createElement("button");
+
+desktopToggle.type = "button";
+desktopToggle.setAttribute(DESKTOP_TOGGLE_ATTRIBUTE, "");
+desktopToggle.setAttribute("aria-label", "Toggle composer");
+desktopToggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12"/><path d="M9.5 9h.01"/><path d="M14.5 9h.01"/><path d="M9.5 13a3.5 3.5 0 0 0 5 0"/></svg>`;
+
+// preventDefault keeps focus where it is, the same trick every segment uses;
+// the click flips the shared composer state, exactly like the omo bar's toggle.
+desktopToggle.addEventListener("mousedown", (event) => event.preventDefault());
+desktopToggle.addEventListener("click", () => setExpanded(!expanded));
+
 // Two homes, one group each. Both stay put on their own, so an absent bar or
 // header simply hides its copy instead of needing the node moved around.
 const barGroup = createColorSchemeGroup();
 const headerGroup = createColorSchemeGroup();
+
+// The header copy gains the composer toggle at its leading edge; the omo bar
+// copy stays the plain three-segment switch.
+headerGroup.prepend(desktopToggle);
+
 const groups = [barGroup, headerGroup];
 
 // The session header's title row, cached between reconcile passes like `bar`.
@@ -284,7 +319,13 @@ function syncColorSchemeGroup() {
 
   for (const group of groups) {
     for (const segment of group.children) {
-      const pressed = String(segment.getAttribute(COLOR_SCHEME_SEGMENT_ATTRIBUTE) === scheme);
+      const mode = segment.getAttribute(COLOR_SCHEME_SEGMENT_ATTRIBUTE);
+
+      // The header group also holds the desktop composer toggle; skip it, its
+      // pressed state tracks the composer, not the color scheme.
+      if (mode === null) continue;
+
+      const pressed = String(mode === scheme);
 
       if (segment.getAttribute("aria-pressed") !== pressed) segment.setAttribute("aria-pressed", pressed);
     }
@@ -319,19 +360,12 @@ function reconcile() {
 
   if (!bar?.isConnected) bar = document.querySelector(TOUCH_BAR);
 
-  // No bar: a desktop, or OpenCode unmounted the composer (a permission prompt
-  // takes its place). Leave the state alone, so a remount comes back folded,
-  // but take our bar off screen: it would otherwise outlive their bar and sit
-  // there with nothing to fold.
-  if (!bar) {
-    omoBar.remove();
-    return;
-  }
-
+  // The session dock exists on phones and desktops alike; it is what folding
+  // needs. Fetch it before the bar branch so a desktop (no touch bar) still
+  // reaches apply() below.
   if (!dock?.isConnected) dock = document.querySelector(SESSION_DOCK);
 
-  // The landing screen has a composer and a bar of its own, but no session
-  // dock. It is the only thing on that page, so it keeps its size.
+  // No dock: the landing screen, whose centered composer is none of our business.
   if (!dock) {
     expanded = false;
     omoComposerToggle.remove();
@@ -347,17 +381,24 @@ function reconcile() {
     expanded = false;
   }
 
-  // Keep our bar parked right before theirs. OpenCode re-portals the touch bar
-  // on navigation, which would strand our bar wherever it was, so we re-anchor
-  // it each pass. The guard makes a no-op pass touch no DOM at all.
-  if (omoBar.parentElement !== bar.parentElement || omoBar.nextElementSibling !== bar) bar.before(omoBar);
+  // Our bar parks right before theirs, only where a touch bar exists. Desktop
+  // has none, so the bar is dropped and the header toggle does the job instead.
+  if (bar) {
+    // Keep our bar parked right before theirs. OpenCode re-portals the touch bar
+    // on navigation, which would strand our bar wherever it was, so we re-anchor
+    // it each pass. The guard makes a no-op pass touch no DOM at all.
+    if (omoBar.parentElement !== bar.parentElement || omoBar.nextElementSibling !== bar) bar.before(omoBar);
 
-  // The color scheme switch leads our bar and the composer prompt keeps the end.
-  // Prepending a node that already leads is still a move, so guard it like the
-  // anchor above.
-  if (omoBar.firstElementChild !== barGroup) omoBar.prepend(barGroup);
+    // The color scheme switch leads our bar and the composer prompt keeps the end.
+    // Prepending a node that already leads is still a move, so guard it like the
+    // anchor above.
+    if (omoBar.firstElementChild !== barGroup) omoBar.prepend(barGroup);
+  } else {
+    omoBar.remove();
+  }
 
-  // apply() puts the toggle in whichever bar the state calls for.
+  // apply() puts the mobile toggle in whichever bar the state calls for, and
+  // paints the desktop toggle's pressed state.
   apply();
 }
 

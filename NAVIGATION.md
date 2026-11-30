@@ -96,16 +96,18 @@ files:
   - - payload/app.js
     - Injected JavaScript, served at /__omo/app.js
     - light
-    - purpose: The JS half of the payload. Adds a color scheme switch to both the omo bar and the session header (one group each, from a factory), swaps the composer's Enter and Shift+Enter (Enter adds a line, Shift+Enter sends), folds the session composer into a compact bar on touch devices, and on foregrounding compares its baked-in version with /__omo/version, silently reloading once if omo has a newer payload.
+    - purpose: The JS half of the payload. Adds a color scheme switch to both the omo bar and the session header (one group each, from a factory), appends a composer toggle as a fourth segment of the header group so desktop can fold the composer too, swaps the composer's Enter and Shift+Enter (Enter adds a line, Shift+Enter sends), folds the session composer into a compact bar on touch devices, and on foregrounding compares its baked-in version with /__omo/version, silently reloading once if omo has a newer payload.
       key_concepts:
         - two switch copies from one factory; the omo bar holds one, the session header's title row holds the other, and syncColorSchemeGroup paints both
+        - the header copy gains a leading composer toggle (data-omo-desktop-composer-toggle); the omo bar copy stays three segments
         - color scheme switch writes `opencode-color-scheme` and dispatches a synthetic `storage` event, because browsers never send one to the tab that wrote it
         - the app's stored preference is the only state; nothing is shadowed in a variable
-        - segments carry `aria-pressed`, which the CSS also colours
+        - segments carry `aria-pressed`, which the CSS also colours; the composer toggle's `aria-pressed` tracks the composer state, skipped by syncColorSchemeGroup
+        - folding applies wherever the session composer exists: touch bar on phones, dock+form on desktop (no width query)
         - Enter newline / Shift+Enter send via a capture-phase keydown (preventDefault + stopPropagation beats the app's bubble-phase handler)
         - submitting by clicking [data-action="composer-submit"] instead of calling app internals
         - suggestion popover defers the key to the app; touch keyboards unchanged
-        - collapsible composer on touch devices
+        - collapsible composer on touch devices and the desktop header
         - omo bar (data-omo-bar) takes turns with OpenCode's touch bar; the color scheme switch leads it and the composer toggle closes it
         - one toggle node re-parented by state between the omo bar and OpenCode's bar
         - inline chevron-up path because OpenCode's sprite has no chevron-up symbol
@@ -121,10 +123,11 @@ files:
   - - payload/app.css
     - Payload stylesheet, served at /__omo/app.css
     - light
-    - purpose: The CSS half of the payload. First rule: pointer cursor on links/buttons, not-allowed on disabled buttons. Then the color scheme switch (same styles for both its copies), and the folded and open looks of the collapsible composer, keyed off `data-omo-composer` on <html> so the composer rules apply only where folding does.
+    - purpose: The CSS half of the payload. First rule: pointer cursor on links/buttons, not-allowed on disabled buttons. Then the color scheme switch (same styles for both its copies), the desktop composer toggle that leads the header group, and the folded and open looks of the collapsible composer, keyed off `data-omo-composer` on <html> so the composer rules apply only where folding does.
       key_concepts:
         - state carried by a single attribute on <html>
         - color scheme segments styled off `aria-pressed`, so one attribute serves a11y and paint
+        - desktop composer toggle styled as a fourth segment (same frame, hover, pressed surface)
         - hiding the composer form without hiding the docks beside it
         - omo bar shown only while folded, carrying the docked bar's background, top border, and safe-area inset
         - one toggle button, two faces picked by state

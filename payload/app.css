@@ -161,3 +161,36 @@ html[data-omo-composer="open"] [data-omo-face="composer"] {
   background: var(--v2-background-bg-layer-01, rgb(128 128 128 / 0.12));
   color: var(--v2-text-text-base, currentColor);
 }
+
+/* ── Desktop composer toggle ─────────────────────────────────────────────────
+   A fourth segment at the leading edge of the header's scheme group. Phones have
+   their own toggle in the omo bar; this one mounts only in the desktop header,
+   which never renders below 768px. It mirrors the scheme segments' frame and
+   states so the row reads as one control. Pressed means the composer is open. */
+
+[data-omo-desktop-composer-toggle] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+
+  /* 0.75rem: their rounded-xl, the radius the bar's buttons use. */
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--v2-text-text-faint, currentColor);
+}
+
+/* Same idle hover as the scheme segments, so the whole row lights up alike. */
+[data-omo-desktop-composer-toggle]:hover {
+  background: var(--v2-overlay-simple-overlay-hover, rgb(128 128 128 / 0.12));
+  color: var(--v2-text-text-base, currentColor);
+}
+
+/* Composer open: the toggle takes the pressed surface an active segment uses. */
+[data-omo-desktop-composer-toggle][aria-pressed="true"] {
+  background: var(--v2-background-bg-layer-01, rgb(128 128 128 / 0.12));
+  color: var(--v2-text-text-base, currentColor);
+}
