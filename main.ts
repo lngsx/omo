@@ -13,7 +13,7 @@ import { isHtml } from "./lib/helpers.ts";
 import { injectBrowserLoader } from "./lib/browser-loader-injection.ts";
 import { preparePayload } from "./lib/payload-preparation.ts";
 import { forward } from "./lib/core.ts";
-import { appCss, appJs } from "./payload-registry.ts";
+import { entryCss, entryJs } from "./payload-registry.ts";
 
 // ---------------------------------------------------------------------------
 // Config
@@ -31,7 +31,7 @@ const PORT = 6969;
 // ---------------------------------------------------------------------------
 
 // Prepare the reusable Payload values once, keeping derivation out of the server wiring.
-const { version, payloadJs, injectedHead, browserLoaderHash } = preparePayload(appCss, appJs);
+const { version, payloadJs, injectedHead, browserLoaderHash } = preparePayload(entryCss, entryJs);
 
 // ---------------------------------------------------------------------------
 // Server
@@ -61,8 +61,8 @@ const server = Bun.serve({
   //    static routes get Bun's automatic ETag/304 caching, and this payload's
   //    whole trick is cache-control: no-store — nothing may answer for us.
   routes: {
-    "/__omo/app.css": () => omoAsset("text/css; charset=utf-8", appCss),
-    "/__omo/app.js": () => omoAsset("text/javascript; charset=utf-8", payloadJs),
+    "/__omo/entry.css": () => omoAsset("text/css; charset=utf-8", entryCss),
+    "/__omo/entry.js": () => omoAsset("text/javascript; charset=utf-8", payloadJs),
     "/__omo/version": () => omoAsset("text/plain; charset=utf-8", version),
   },
 

@@ -46,7 +46,7 @@ files:
         - startup-only preparation
         - derived values shared by payload routes and HTML injection
       key_exports:
-        - preparePayload(appCss, appJs) → { version, payloadJs, injectedHead, browserLoaderHash }
+        - preparePayload(entryCss, entryJs) → { version, payloadJs, injectedHead, browserLoaderHash }
       reads_from:
         - lib/helpers.ts
 
@@ -88,13 +88,13 @@ files:
         - top-level await loading
         - read-once in-memory assets
       key_exports:
-        - appCss, appJs (string exports)
+        - entryCss, entryJs (string exports)
       reads_from:
-        - payload/app.css
-        - payload/app.js
+        - payload/entry.css
+        - payload/entry.js
 
-  - - payload/app.js
-    - Injected JavaScript, served at /__omo/app.js
+  - - payload/entry.js
+    - Injected JavaScript, served at /__omo/entry.js
     - light
     - purpose: The JS half of the payload. Adds a color scheme switch to both the omo bar and the session header (one group each, from a factory), appends a composer toggle as a fourth segment of the header group so desktop can fold the composer too, swaps the composer's Enter and Shift+Enter (Enter adds a line, Shift+Enter sends), folds the session composer into a compact bar on touch devices, and on foregrounding compares its baked-in version with /__omo/version, silently reloading once if omo has a newer payload.
       key_concepts:
@@ -120,8 +120,8 @@ files:
       key_exports:
         - inline script body (consumed via payload-registry.ts)
 
-  - - payload/app.css
-    - Payload stylesheet, served at /__omo/app.css
+  - - payload/entry.css
+    - Payload stylesheet, served at /__omo/entry.css
     - light
     - purpose: The CSS half of the payload. First rule: pointer cursor on links/buttons, not-allowed on disabled buttons. Then the color scheme switch (same styles for both its copies), the desktop composer toggle that leads the header group, and the folded and open looks of the collapsible composer, keyed off `data-omo-composer` on <html> so the composer rules apply only where folding does.
       key_concepts:

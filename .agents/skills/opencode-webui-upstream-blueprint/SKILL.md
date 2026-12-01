@@ -1,7 +1,7 @@
 ---
 name: opencode-webui-upstream-blueprint
 description: >
-  Use when working on omo's injected payload (payload/app.js, payload/app.css)
+  Use when working on omo's injected payload (payload/entry.js, payload/entry.css)
   and you need to know how OpenCode's web UI renders — the session header, the
   composer dock and form, the touch bar, or the color-scheme key. Maps the
   upstream DOM, the gates that show or hide each part, and the gotchas that

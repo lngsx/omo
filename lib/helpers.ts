@@ -16,8 +16,8 @@ export function payloadVersion(js: string, css: string): string {
 // "<\/script>" so the HTML parser does not end the tag early.
 export function buildBrowserLoader(): string {
   return [
-    `{const c=document.createElement("link");c.rel="stylesheet";c.href="/__omo/app.css";document.head.appendChild(c)}`,
-    `{const s=document.createElement("script");s.src="/__omo/app.js";document.head.appendChild(s)}`,
+    `{const c=document.createElement("link");c.rel="stylesheet";c.href="/__omo/entry.css";document.head.appendChild(c)}`,
+    `{const s=document.createElement("script");s.src="/__omo/entry.js";document.head.appendChild(s)}`,
   ].join("");
 }
 

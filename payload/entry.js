@@ -1,5 +1,5 @@
 // Injected into the OpenCode web UI.
-// Served from /__omo/app.js, prefixed by omo with `const OMO_VERSION="..."`.
+// Served from /__omo/entry.js, prefixed by omo with `const OMO_VERSION="..."`.
 
 // A document load already pulls this file fresh, so the only way to end up
 // running an old payload is to never reload at all: the app was merely resumed
