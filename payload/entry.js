@@ -180,22 +180,6 @@ document.addEventListener("click", (event) => {
   setTimeout(foldIfEmpty, 0);
 });
 
-// Leaving an empty composer folds it too. The check runs a task later because
-// focus may be moving to another control inside the composer, which is not the
-// same as being done with it.
-document.addEventListener("focusout", (event) => {
-  if (!(event.target instanceof Element) || !event.target.matches(EDITOR)) return;
-
-  setTimeout(() => {
-    if (!expanded) return;
-
-    const active = document.activeElement;
-    if (active && (active.closest(SESSION_DOCK) || active.closest(TOUCH_BAR) || active.closest(OMO_BAR))) return;
-
-    foldIfEmpty();
-  }, 0);
-});
-
 // ---------------------------------------------------------------------------
 // Color scheme switch (light / dark / system)
 // ---------------------------------------------------------------------------
