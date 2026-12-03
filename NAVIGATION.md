@@ -21,7 +21,7 @@ files:
   - - main.ts
     - Bun server and request pipeline
     - light
-    - purpose: Entry point. Configures upstream/port, prepares the Payload, serves its routes (/__omo/*, no-store), and runs the request pipeline — forwarding upstream and injecting the Browser Loader into HTML responses.
+    - purpose: Entry point. Configures upstream/port, prepares the Payload, serves its routes (/__omo/*, no-store), and runs the request pipeline — forwarding upstream, injecting the Browser Loader, and substituting optional icon references.
       key_concepts:
         - reverse proxy
         - payload routes owned by omo
@@ -29,6 +29,8 @@ files:
         - response header stripping (content-length, content-encoding, hop-by-hop)
         - CSP hash whitelisting
         - cache-busting via no-store
+        - optional browser, Apple, and PWA icon overrides
+        - PWA manifest rewriting through an omo-owned route
       key_exports:
         - Bun.serve on port 6969
         - UPSTREAM and PORT config constants
@@ -83,15 +85,30 @@ files:
   - - payload-registry.ts
     - Startup loader for payload assets
     - light
-    - purpose: Reads the payload CSS/JS once at startup into memory and exposes them as text. Payload edits need a proxy restart to take effect.
+    - purpose: Reads payload CSS/JS and any provided favicon files once at startup; text is exposed as text and icons as bytes. One icon table defines supported filenames, MIME types, and browser roles. Payload edits need a proxy restart to take effect.
       key_concepts:
         - top-level await loading
         - read-once in-memory assets
+        - shared icon metadata drives link and manifest substitutions
+        - optional icons are not validated; missing files are ignored
       key_exports:
-        - entryCss, entryJs (string exports)
+        - entryCss, entryJs (string exports), faviconAssets (present icon files)
       reads_from:
         - payload/entry.css
         - payload/entry.js
+        - payload/favicon/*
+
+  - - lib/browser-loader-injection.ts
+    - HTML Injection and icon references
+    - light
+    - purpose: Appends the Browser Loader to HTML and rewrites only icon links for files present in the Payload; points the manifest to omo when custom PWA icons exist.
+      key_concepts:
+        - HTMLRewriter streaming transformation
+        - missing custom icons preserve upstream references
+        - service-worker-safe omo manifest URL
+      reads_from:
+        - lib/helpers.ts
+        - payload-registry.ts
 
   - - payload/entry.js
     - Injected JavaScript, served at /__omo/entry.js
@@ -134,6 +151,14 @@ files:
         - touch-bar restyling, including the app's own sprite icons
       key_exports:
         - inline style body (consumed via payload-registry.ts)
+
+  - - payload/favicon/
+    - Optional generated icon files
+    - light
+    - purpose: Holds user-generated icon outputs named favicon.ico, apple-touch-icon.png, web-app-manifest-192x192.png, and web-app-manifest-512x512.png; each file is optional.
+      key_concepts:
+        - missing files leave the matching OpenCode icon unchanged
+        - image contents are served as-is without validation or processing
 
   - - README.md
     - Project intro and run instructions

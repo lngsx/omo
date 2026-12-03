@@ -1,6 +1,6 @@
 # omo
 
-A reverse proxy that sits in front of the OpenCode web UI, forwarding everything untouched except HTML pages, which get custom CSS and JS injected to make the UI pleasant — especially on small mobile screens.
+A reverse proxy that sits in front of the OpenCode web UI, forwarding requests untouched except HTML pages and optional icon routes, which it customizes to make the UI pleasant — especially on small mobile screens.
 
 ## Language
 
@@ -13,7 +13,7 @@ The real OpenCode server that omo forwards every request to. There is exactly on
 _Avoid_: backend, origin, target
 
 **Payload**:
-The custom CSS and JavaScript that omo serves to OpenCode's pages. It is content owned by this project, kept separate from the proxying machinery.
+The custom CSS and JavaScript, plus optional generated icon files, that omo serves to OpenCode's pages. It is content owned by this project, kept separate from the proxying machinery.
 _Avoid_: injection code, patch, asset
 
 **Browser Loader**:
@@ -21,11 +21,11 @@ The inline JavaScript omo appends to each HTML page. It runs in the browser and 
 _Avoid_: unqualified “loader”, bootstrap, shim, snippet
 
 **Injection**:
-The one modification omo makes to upstream HTML: appending the Browser Loader to the page as it streams through. Applies to HTML responses only.
+The modifications omo makes to upstream HTML: appending the Browser Loader and, when supplied, replacing icon and manifest links. Applies to HTML responses only.
 _Avoid_: rewriting, patching
 
 **Pass-through**:
-A response forwarded to the client byte-for-byte as the upstream sent it. Everything that is not HTML and not a payload route is pass-through.
+A response forwarded to the client byte-for-byte as the upstream sent it. Everything that is not HTML and not an omo-owned route is pass-through.
 _Avoid_: untouched response, direct forwarding
 
 **Color scheme switch**:

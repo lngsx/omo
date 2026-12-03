@@ -114,3 +114,7 @@ dist
 
 # disposable copy of the OpenCode source
 opencode/
+
+# Keep generated favicon files local, but track their instructions.
+/payload/favicon/*
+!/payload/favicon/README.md

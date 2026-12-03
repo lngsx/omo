@@ -10,18 +10,44 @@ const STRIP_RESPONSE_HEADERS = [
   "transfer-encoding",
 ];
 
-// Append the Browser Loader to HTML as it streams, then adjust headers for the
-// changed body and the Payload files the Browser Loader requests.
+// Append the Browser Loader and rewrite supplied icon links as HTML streams through.
 export function injectBrowserLoader(
   response: Response,
   injectedHead: string,
   browserLoaderHash: string,
+  requestUrl: string,
+  customIconLinks: Map<string, string>,
+  manifestIconOverrides: Map<string, string>,
 ): Response {
+  const documentUrl = new URL(requestUrl);
+
   // Transform the Response directly so HTMLRewriter can stream its body.
   const injectedResponse = new HTMLRewriter()
     .on("head", {
       element(head) {
         head.append(injectedHead, { html: true });
+      },
+    })
+    // One link handler uses the shared map; the manifest remains special because it is separate JSON.
+    .on("link[rel][href]", {
+      element(link) {
+        const rel = link.getAttribute("rel");
+        const href = link.getAttribute("href");
+        if (!rel || !href) return;
+
+        const iconUrl = customIconLinks.get(rel);
+        if (iconUrl) {
+          link.setAttribute("href", iconUrl);
+
+          return;
+        }
+        if (rel !== "manifest" || manifestIconOverrides.size === 0) return;
+
+        const manifestUrl = new URL(href, documentUrl);
+        if (manifestUrl.origin !== documentUrl.origin) return;
+
+        const path = manifestUrl.pathname + manifestUrl.search;
+        link.setAttribute("href", `/__omo/favicon/manifest?path=${encodeURIComponent(path)}`);
       },
     })
     .transform(response);

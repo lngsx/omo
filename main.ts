@@ -1,19 +1,17 @@
 // Reverse proxy in front of the OpenCode web UI.
 //
 // This file is the Bun server and nothing else: config, wiring, Bun.serve.
-// It does three jobs:
-//   1. Forward every request to the real OpenCode server untouched.
-//   2. Serve the payload itself at /__omo/* (never cached).
-//   3. For HTML responses only, inject the Browser Loader into <head>.
+// It forwards requests, serves the Payload and optional icons at /__omo/*,
+// and adjusts HTML icon links plus the PWA manifest only when icon files exist.
 //
-// Everything else (JS bundles, JSON, SSE streams) streams straight through,
-// so the app keeps working exactly as if the proxy were not there.
+// Other upstream responses, including JS bundles, API data and SSE streams,
+// remain pass-through so the app keeps working as if omo were not there.
 
 import { isHtml } from "./lib/helpers.ts";
 import { injectBrowserLoader } from "./lib/browser-loader-injection.ts";
 import { preparePayload } from "./lib/payload-preparation.ts";
 import { forward } from "./lib/core.ts";
-import { entryCss, entryJs } from "./payload-registry.ts";
+import { entryCss, entryJs, faviconAssets } from "./payload-registry.ts";
 
 // ---------------------------------------------------------------------------
 // Config
@@ -33,14 +31,23 @@ const PORT = 6969;
 // Prepare the reusable Payload values once, keeping derivation out of the server wiring.
 const { version, payloadJs, injectedHead, browserLoaderHash } = preparePayload(entryCss, entryJs);
 
+// Derive HTML-link and manifest substitutions from the same metadata as the served files.
+const customIconLinks = new Map(
+  faviconAssets.flatMap(({ name, rel }) => (rel ? [[rel, `/__omo/favicon/${name}`] as const] : [])),
+);
+const manifestIconOverrides = new Map(
+  faviconAssets.flatMap(({ name, manifest }) =>
+    manifest ? [[name, `/__omo/favicon/${name}`] as const] : [],
+  ),
+);
+
 // ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
 
-// Serve one of our own payload files. no-store is the whole trick: the page
-// asks for it on every document load, and nothing (browser or service worker
-// cache) may answer with an older copy.
-function omoAsset(type: string, body: string): Response {
+// Serve our text Payload and optional icon bytes without letting clients reuse stale copies.
+function omoAsset(type: string, body: string | ArrayBuffer): Response {
+
   return new Response(body, {
     headers: { "content-type": type, "cache-control": "no-store" },
   });
@@ -64,6 +71,60 @@ const server = Bun.serve({
     "/__omo/entry.css": () => omoAsset("text/css; charset=utf-8", entryCss),
     "/__omo/entry.js": () => omoAsset("text/javascript; charset=utf-8", payloadJs),
     "/__omo/version": () => omoAsset("text/plain; charset=utf-8", version),
+    // Serve only icon files that exist in payload/favicon/; absent ones keep using OpenCode's URLs.
+    ...Object.fromEntries(
+      faviconAssets.map(({ name, type, body }) => [
+        `/__omo/favicon/${name}`,
+        () => omoAsset(type, body),
+      ] as const),
+    ),
+    // Fetch OpenCode's manifest and change only entries for custom PWA icons when any were supplied.
+    ...(manifestIconOverrides.size
+      ? {
+          "/__omo/favicon/manifest": async (req: Request) => {
+            const requestUrl = new URL(req.url);
+            const path = requestUrl.searchParams.get("path");
+            if (!path?.startsWith("/")) return new Response(null, { status: 404 });
+
+            const manifestUrl = new URL(path, requestUrl);
+            if (!manifestUrl.pathname.endsWith("/site.webmanifest")) {
+              return new Response(null, { status: 404 });
+            }
+
+            const upstreamManifest = await forward(new Request(manifestUrl, req), UPSTREAM);
+            if (!upstreamManifest.ok) return upstreamManifest;
+
+            let manifest: { icons?: { src?: string }[] } | null;
+            try {
+              manifest = (await upstreamManifest.clone().json()) as { icons?: { src?: string }[] } | null;
+            } catch {
+              return upstreamManifest;
+            }
+            if (!manifest || !Array.isArray(manifest.icons)) return upstreamManifest;
+
+            const body = JSON.stringify({
+              ...manifest,
+              icons: manifest.icons.map((icon) => {
+                const name = icon.src?.split(/[?#]/, 1)[0]?.split("/").pop();
+                const src = name ? manifestIconOverrides.get(name) : undefined;
+
+                return src ? { ...icon, src } : icon;
+              }),
+            });
+            const headers = new Headers(upstreamManifest.headers);
+            headers.delete("content-length");
+            headers.delete("content-encoding");
+            headers.delete("transfer-encoding");
+            headers.set("cache-control", "no-store");
+
+            return new Response(body, {
+              status: upstreamManifest.status,
+              statusText: upstreamManifest.statusText,
+              headers,
+            });
+          },
+        }
+      : {}),
   },
 
   // Only requests no route matched land here. This is the proxy, nothing else.
@@ -71,11 +132,19 @@ const server = Bun.serve({
     // Everything goes to upstream first.
     const upstream = await forward(req, UPSTREAM);
 
-    // Non-HTML responses pass through untouched (and stay streamed).
+    // Unmatched non-HTML responses pass through untouched (and stay streamed).
     if (!isHtml(upstream)) return upstream;
 
     // Keep this HTML-only branch thin; the helper owns the streaming Injection and related headers.
-    return injectBrowserLoader(upstream, injectedHead, browserLoaderHash);
+
+    return injectBrowserLoader(
+      upstream,
+      injectedHead,
+      browserLoaderHash,
+      req.url,
+      customIconLinks,
+      manifestIconOverrides,
+    );
   },
 });
 

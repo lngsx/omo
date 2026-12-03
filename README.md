@@ -6,9 +6,9 @@ Listens on **6969**, symmetric, unforgettable, lickable, and *definitely* keeps 
 
 ## What it does
 
-- Forwards everything to `127.0.0.1:49374`, untouched.
-- Serves the payload at `/__omo/entry.css`, `/__omo/entry.js`, `/__omo/version` (never cached).
-- Rewrites only HTML: appends a tiny loader to `<head>` that pulls those files.
+- Forwards requests to `127.0.0.1:49374`, except for HTML customization and omo-owned icon routes.
+- Serves the CSS/JS payload at `/__omo/entry.css`, `/__omo/entry.js`, `/__omo/version`; optional icons in `payload/favicon/` are served under `/__omo/favicon/` (never cached).
+- Rewrites HTML to append a tiny loader and replace links only for supplied icons; the PWA manifest is adjusted only when custom PWA icons are present.
 - Keeps the CSP and `Host` happy, so auth and streaming just work.
 
 ## Run
