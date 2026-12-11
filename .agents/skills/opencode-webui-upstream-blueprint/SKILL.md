@@ -12,7 +12,7 @@ description: >
 
 # OpenCode Web UI Blueprint
 
-omo is a reverse proxy that injects CSS and JS into OpenCode's web UI. `opencode/` is a vendored read-only copy of the source (branch `dev`, package version `2.4.1`). This skill tells you how the parts omo touches actually render, so you can change the payload without re-digging the source each time.
+omo is a reverse proxy that injects CSS and JS into OpenCode's web UI. `opencode/` is a vendored read-only copy of the source (branch `dev`, package version `2.5.1`). This skill tells you how the parts omo touches actually render, so you can change the payload without re-digging the source each time.
 
 Use it before exploring `opencode/`. For the exact selector, snippet, or anchor of a specific part, read `references/selectors.md`.
 
@@ -56,6 +56,7 @@ Only two axes decide desktop vs phone, and they are separate:
 - **Labels are i18n keys** (`language.t(...)`). Grepping English UI text finds nothing; grep the key or the `data-action`.
 - **The composer face swaps.** Under a permission or question prompt the face becomes `"docks"` and the form disappears. A `form && dock` test drops naturally there.
 - **The header can flash on a phone.** Its loading states render without the width gate (`route.tsx:163`, `:221`), so it appears briefly while a session prepares. The loaded header still respects 768px.
+- It also uses Tailwind v4, but only classes already used in `opencode/` exist.
 
 ## Keeping this current
 

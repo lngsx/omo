@@ -202,3 +202,50 @@ html[data-omo-composer="open"] [data-omo-face="composer"] {
   background: var(--v2-background-bg-layer-01, rgb(128 128 128 / 0.12));
   color: var(--v2-text-text-base, currentColor);
 }
+
+/* ── Floating composer toggle ─────────────────────────────────────────────────
+   A corner copy of the same action, fixed bottom-right. Hidden below the app's
+   768px breakpoint, the same gate the header uses, so the two never disagree. */
+
+[data-omo-floating-composer-toggle] {
+  display: none;
+  position: fixed;
+
+  /* 1.25rem: the composer's own inset — the shell's 8px plus its px-3 gutter
+     (12px). Matching it makes the button line up with the composer column. */
+  inset-block-end: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: 1.25rem;
+  z-index: 80;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--v2-border-border-base, rgb(128 128 128 / 0.2));
+
+  /* 0.75rem: their rounded-xl, the radius the app's buttons use. */
+  border-radius: 0.75rem;
+  background: var(--v2-background-bg-layer-01, rgb(128 128 128 / 0.12));
+  color: var(--v2-text-text-faint, currentColor);
+
+  /* Lifts it off the timeline behind it; the theme has no shadow token we need. */
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+
+/* Same 768px gate as the header's JS media query; the CSS twin of `hidden md:flex`. */
+@media (min-width: 768px) {
+  [data-omo-floating-composer-toggle] {
+    display: flex;
+  }
+}
+
+[data-omo-floating-composer-toggle]:hover {
+  color: var(--v2-text-text-base, currentColor);
+  background: var(--v2-overlay-simple-overlay-hover, rgb(128 128 128 / 0.12));
+}
+
+/* Only the face matching the composer state is drawn. */
+html[data-omo-composer="open"] [data-omo-float-face="collapsed"],
+html[data-omo-composer="collapsed"] [data-omo-float-face="open"] {
+  display: none;
+}

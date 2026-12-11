@@ -126,9 +126,14 @@ function apply() {
   const applies = !!form?.isConnected && !!dock?.isConnected;
 
   if (!applies) {
+    floatingToggle.remove();
     if (root.hasAttribute(STATE_ATTRIBUTE)) root.removeAttribute(STATE_ATTRIBUTE);
     return;
   }
+
+  // One fixed node on <body>, mounted only while folding applies. It stays out
+  // of the composer's layout, so the dock can re-render freely underneath it.
+  if (!floatingToggle.isConnected && document.body) document.body.append(floatingToggle);
 
   // The toggle lives in our bar in both states. Their bar may appear while
   // composing; our bar and its collapse control stay put.
@@ -138,11 +143,13 @@ function apply() {
 
   const label = expanded ? "Collapse composer" : "Open composer";
   if (omoComposerToggle.getAttribute("aria-label") !== label) omoComposerToggle.setAttribute("aria-label", label);
+  if (floatingToggle.getAttribute("aria-label") !== label) floatingToggle.setAttribute("aria-label", label);
 
   // Desktop: the header toggle wears the open state as a pressed segment, the
   // same `aria-pressed` the scheme segments use, so one attribute paints both.
   const pressed = String(expanded);
   if (desktopToggle.getAttribute("aria-pressed") !== pressed) desktopToggle.setAttribute("aria-pressed", pressed);
+  if (floatingToggle.getAttribute("aria-pressed") !== pressed) floatingToggle.setAttribute("aria-pressed", pressed);
 
   const value = expanded ? "open" : "collapsed";
 
@@ -248,6 +255,26 @@ desktopToggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill=
 desktopToggle.addEventListener("mousedown", (event) => event.preventDefault());
 desktopToggle.addEventListener("click", () => setExpanded(!readExpanded()));
 
+// A second composer toggle, fixed at the bottom-right corner. Same state, same
+// handler as the header toggle above; it is only a different home for the same
+// action. The pencil-down face means "composer is open" (press to fold it), the
+// pencil-up face means "composer is hidden" (press to open it). Its desktop-only
+// visibility is a plain media query in entry.css.
+const FLOAT_TOGGLE_ATTRIBUTE = "data-omo-floating-composer-toggle";
+
+const floatingToggle = document.createElement("button");
+
+floatingToggle.type = "button";
+floatingToggle.setAttribute(FLOAT_TOGGLE_ATTRIBUTE, "");
+floatingToggle.innerHTML = `
+  <svg data-omo-float-face="open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/><path d="M19 16v6"/><path d="M22 19l-3 3l-3 -3"/></svg>
+  <svg data-omo-float-face="collapsed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/><path d="M19 22v-6"/><path d="M22 19l-3 -3l-3 3"/></svg>
+`;
+
+// Same focus trick and the same state flip as every other toggle in this file.
+floatingToggle.addEventListener("mousedown", (event) => event.preventDefault());
+floatingToggle.addEventListener("click", () => setExpanded(!readExpanded()));
+
 // Two homes, one group each. Both stay put on their own, so an absent bar or
 // header simply hides its copy instead of needing the node moved around.
 const barGroup = createColorSchemeGroup();
@@ -339,6 +366,7 @@ function reconcile() {
   // No dock: the landing screen, whose centered composer is none of our business.
   if (!dock) {
     omoComposerToggle.remove();
+    floatingToggle.remove();
     omoBar.remove();
     document.documentElement.removeAttribute(STATE_ATTRIBUTE);
     return;
