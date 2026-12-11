@@ -113,7 +113,7 @@ files:
   - - payload/entry.js
     - Injected JavaScript, served at /__omo/entry.js
     - light
-    - purpose: The JS half of the payload. Adds a color scheme switch to both the omo bar and the session header (one group each, from a factory), appends a composer toggle as a fourth segment of the header group so desktop can fold the composer too, swaps the composer's Enter and Shift+Enter (Enter adds a line, Shift+Enter sends), folds the session composer into a compact bar on touch devices, and on foregrounding compares its baked-in version with /__omo/version, silently reloading once if omo has a newer payload.
+    - purpose: The JS half of the payload. Adds a color scheme switch to both the omo bar and the session header (one group each, from a factory), appends a composer toggle as a fourth segment of the header group so desktop can fold the composer too, swaps the composer's Enter and Shift+Enter (Enter adds a line, Shift+Enter sends), folds the session composer into a compact bar on touch devices while remembering the choice in sessionStorage for the tab's lifetime, and on foregrounding compares its baked-in version with /__omo/version, silently reloading once if omo has a newer payload.
       key_concepts:
         - two switch copies from one factory; the omo bar holds one, the session header's title row holds the other, and syncColorSchemeGroup paints both
         - the header copy gains a leading composer toggle (data-omo-desktop-composer-toggle); the omo bar copy stays three segments
@@ -131,7 +131,8 @@ files:
         - touch bar as the phone detector (coarse pointer, no width query)
         - folding only the composer form, never the wrapper holding permission docks
         - MutationObserver gated to composer-related mutations
-        - empty-editor rules for auto-folding
+        - composer fold choice persisted in `sessionStorage` under `omo-composer`; `apply()` derives the state instead of shadowing it in a variable
+        - state changes only through explicit toggles: no auto-fold on submit
         - visibilitychange version check
         - one reload per session cap (sessionStorage)
       key_exports:

@@ -67,8 +67,17 @@ const HEADER_TITLE = ".session-header-title";
 // absent until the user starts typing.
 const TOUCH = window.matchMedia("(hover: none) and (pointer: coarse)");
 
-// Memory only: a page load starts folded, and so does a newly mounted composer.
-let expanded = false;
+// The composer state lives in sessionStorage under this key: "open" or
+// "collapsed". sessionStorage is per tab — the state survives reloads and
+// navigation, and dies with the tab, which is exactly the lifetime we want.
+const COMPOSER_KEY = "omo-composer";
+
+// Missing key means folded, so a fresh tab starts hidden, like before. Every
+// reader asks the key instead of keeping a copy, the same way the color scheme
+// switch reads its preference: one source of truth, nothing to drift.
+function readExpanded() {
+  return sessionStorage.getItem(COMPOSER_KEY) === "open";
+}
 
 // The live OpenCode elements, cached between passes of the observer below.
 let mount;
@@ -108,6 +117,7 @@ omoComposerToggle.innerHTML = `
 // no dock, a permission prompt replaces the form), so the attribute is cleared.
 function apply() {
   const root = document.documentElement;
+  const expanded = readExpanded();
 
   // Folding applies wherever a session composer exists: dock plus form. That is
   // true on phones and desktops; the desktop header toggle drives it there. The
@@ -139,11 +149,13 @@ function apply() {
   if (root.getAttribute(STATE_ATTRIBUTE) !== value) root.setAttribute(STATE_ATTRIBUTE, value);
 }
 
-// Fold or unfold. Folding hides the editor, so its focus goes first or the
-// phone keyboard would stay open over an empty bar. Unfolding focuses the
-// editor once the form is visible again, which is what brings that keyboard up.
+// Fold or unfold, and remember it for the tab. Folding hides the editor, so its
+// focus goes first or the phone keyboard would stay open over an empty bar.
+// Unfolding focuses the editor once the form is visible again, which is what
+// brings that keyboard up.
 function setExpanded(next) {
-  expanded = next;
+  // Write before painting, so apply() and every later reader see the new state.
+  sessionStorage.setItem(COMPOSER_KEY, next ? "open" : "collapsed");
 
   if (!next) document.querySelector(EDITOR)?.blur();
 
@@ -152,37 +164,11 @@ function setExpanded(next) {
   if (next) requestAnimationFrame(() => document.querySelector(EDITOR)?.focus());
 }
 
-// True when the editor currently holds nothing the user typed (or mentioned).
-// Attachments alone do not count, so a draft holding only an image folds once
-// you look away; mention chips do, because they carry text.
-function editorIsEmpty() {
-  const text = document.querySelector(EDITOR)?.textContent ?? "";
-
-  return text.trim() === "";
-}
-
-// An empty composer has nothing to come back to, so fold it. Guarded by the
-// session dock: the landing screen's centered composer is none of our business.
-function foldIfEmpty() {
-  if (!document.querySelector(SESSION_DOCK)) return;
-  if (!editorIsEmpty()) return;
-
-  setExpanded(false);
-}
-
 // Fold and unfold on tap. preventDefault keeps focus where it is until our own
-// focus handling runs, the same trick OpenCode's bar buttons use.
+// focus handling runs, the same trick OpenCode's bar buttons use. The click
+// reads the current state from storage, then flips it.
 omoComposerToggle.addEventListener("mousedown", (event) => event.preventDefault());
-omoComposerToggle.addEventListener("click", () => setExpanded(!expanded));
-
-// A send ends the turn of typing: fold back down so the reply gets the screen.
-// Deferred a task, because the app clears the editor inside its own click handler.
-document.addEventListener("click", (event) => {
-  if (!(event.target instanceof Element)) return;
-  if (!event.target.closest('[data-action="composer-submit"]')) return;
-
-  setTimeout(foldIfEmpty, 0);
-});
+omoComposerToggle.addEventListener("click", () => setExpanded(!readExpanded()));
 
 // ---------------------------------------------------------------------------
 // Color scheme switch (light / dark / system)
@@ -260,7 +246,7 @@ desktopToggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill=
 // preventDefault keeps focus where it is, the same trick every segment uses;
 // the click flips the shared composer state, exactly like the omo bar's toggle.
 desktopToggle.addEventListener("mousedown", (event) => event.preventDefault());
-desktopToggle.addEventListener("click", () => setExpanded(!expanded));
+desktopToggle.addEventListener("click", () => setExpanded(!readExpanded()));
 
 // Two homes, one group each. Both stay put on their own, so an absent bar or
 // header simply hides its copy instead of needing the node moved around.
@@ -352,7 +338,6 @@ function reconcile() {
 
   // No dock: the landing screen, whose centered composer is none of our business.
   if (!dock) {
-    expanded = false;
     omoComposerToggle.remove();
     omoBar.remove();
     document.documentElement.removeAttribute(STATE_ATTRIBUTE);
@@ -360,10 +345,10 @@ function reconcile() {
   }
 
   // A different form means a different session, or a fresh mount of the same
-  // one: start folded rather than carrying the last state over.
+  // one: re-fetch it. The stored state carries over, so a reload or a session
+  // switch keeps whatever the user chose for this tab.
   if (!form?.isConnected) {
     form = dock.querySelector(COMPOSER_FORM);
-    expanded = false;
   }
 
   // Our bar lives in the shell's bottom slot, the same home as OpenCode's touch
