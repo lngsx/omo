@@ -17,6 +17,11 @@ import { entryCss, entryJs, faviconAssets } from "./payload-registry.ts";
 // Config
 // ---------------------------------------------------------------------------
 
+// Dev switch: false serves upstream HTML untouched, so the web UI can be
+// inspected without any omo injection when upstream changes its layout.
+// Keep true in normal use; flip it and restart the proxy to inspect upstream.
+const INJECTION_ENABLED = true;
+
 // Where the real OpenCode server listens. Tailscale points at *us*, we point here.
 const UPSTREAM = "http://127.0.0.1:49374";
 
@@ -131,6 +136,9 @@ const server = Bun.serve({
   async fetch(req) {
     // Everything goes to upstream first.
     const upstream = await forward(req, UPSTREAM);
+
+    // Dev switch: pass everything through untouched while injection is off.
+    if (!INJECTION_ENABLED) return upstream;
 
     // Unmatched non-HTML responses pass through untouched (and stay streamed).
     if (!isHtml(upstream)) return upstream;
