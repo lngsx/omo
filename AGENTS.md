@@ -34,4 +34,22 @@ Use Bun and anything that comes with it. Keep it as minimal as possible. Suggest
 - No browser MCP, by design.
 - Bun's HTMLRewriter docs: https://bun.com/docs/runtime/html-rewriter
 
+## Payload: desktop vs mobile controls
+
+The color-scheme switch is one factory, two mounted copies (`payload/entry.js`):
+
+- `createColorSchemeGroup()` (~:238) builds a `<div>` of three `<button>` segments, one per mode.
+- `barGroup` (\~:267) → mounted into the omo bar. Omo bar only exists on coarse pointers.
+- `headerGroup` (\~:268) → mounted into `.session-header-title` (~:342). Header only renders at ≥768px.
+- `headerGroup.prepend(desktopToggle)` (\~:272) is the existing desktop-only button precedent. `desktopToggle` is defined \~:253.
+- `syncColorSchemeGroup()` (\~:305) paints every copy from `localStorage["opencode-color-scheme"]`, and skips children lacking `data-omo-color-scheme-segment` (\~:314), so extra buttons need no guard.
+
+Rules:
+
+- Desktop-only control → append/prepend into `headerGroup`. Inherits the 768px JS gate; nothing to check.
+- Mobile-only control → append into `barGroup`. Inherits the coarse-pointer gate.
+- CSS is shared: both copies match `[data-omo-color-scheme]` / `[data-omo-color-scheme-segment]` (`payload/entry.css` ~:132, ~:145). Per-copy looks need a per-copy attribute selector.
+- The gates are OpenCode's: header `createMediaQuery("(min-width: 768px)")`, touch bar `(hover: none) and (pointer: coarse)`. Width and pointer are separate axes.
+- Gap: a narrow window with a mouse (<768px, not touch) renders neither group. Only case needing an explicit decision.
+
 

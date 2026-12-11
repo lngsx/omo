@@ -21,3 +21,19 @@ bun start   # just run it
 ```
 
 Now go make something dirty with it, something you'll have to clean up.
+
+---
+
+## Field notes
+
+### Adding a new button.
+
+> TLDR: Don't worry about complexity accumulating because the desktop and mobile containers are already separated. Just ask an agent to do it. It lives separately.
+
+The scheme switch is built twice from one factory, and the two copies are independent:
+
+- `headerGroup` lives in the session header — desktop only.
+- `barGroup` lives in the omo bar — phones only.
+
+Adding a button to one doesn't touch the other. One shared factory, two separate (virtual) components.
+
