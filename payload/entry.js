@@ -30,15 +30,16 @@ document.addEventListener("visibilitychange", async () => {
 
 // On a phone the composer takes a big slice of the screen and stays open while
 // you read. OpenCode moves the composer's actions into a "touch bar" docked at
-// the bottom edge, but only for coarse pointers (`(hover: none) and (pointer:
-// coarse)`), so the bar's presence is our phone test: no bar, no folding, and a
-// narrow desktop window is left alone.
+// the bottom edge, for coarse pointers only. That bar mounts only while the user
+// is composing, so it is not a phone test; we ask the pointer question ourselves
+// and live in the shell's bottom slot.
 //
 // Folded, we hide the session composer form and OpenCode's whole touch bar, and
 // our own bar (the omo bar) takes the bottom edge with one prompt button that
-// opens the composer again. Open, our bar is gone and theirs is back untouched.
-// The two bars take turns. The state lives on <html> so the CSS can switch both
-// looks from one attribute.
+// opens the composer again. Our bar stays visible while open too, so the toggle
+// and the scheme switch remain in reach; OpenCode's bar may appear above it
+// while composing. The state lives on <html> so the CSS can switch both looks
+// from one attribute.
 
 const STATE_ATTRIBUTE = "data-omo-composer";
 
@@ -49,10 +50,10 @@ const STATE_ATTRIBUTE = "data-omo-composer";
 const BAR_ATTRIBUTE = "data-omo-bar";
 const TOGGLE_ATTRIBUTE = "data-omo-composer-toggle";
 
-// OpenCode's own hooks. The form is the only thing we hide: its wrapper also
+// The shell's bottom slot: OpenCode portals its touch bar here, and we park our
+// bar in the same place. The form is the only thing we hide: its wrapper also
 // holds the permission and question docks, which must stay on screen.
-const TOUCH_BAR = '[data-slot="composer-touch-bar"]';
-const OMO_BAR = `[${BAR_ATTRIBUTE}]`;
+const TOUCH_BAR_MOUNT = '[data-slot="composer-touch-bar-mount"]';
 const SESSION_DOCK = '[data-component="session-composer-dock"]';
 const COMPOSER = 'form[data-component="composer"]';
 const COMPOSER_FORM = `[data-slot="composer-face"] ${COMPOSER}`;
@@ -62,18 +63,22 @@ const EDITOR = '[data-component="composer-editor"]';
 // screens, whether or not a touch bar is present.
 const HEADER_TITLE = ".session-header-title";
 
+// The pointer question OpenCode asks. The touch bar is not a phone test: it is
+// absent until the user starts typing.
+const TOUCH = window.matchMedia("(hover: none) and (pointer: coarse)");
+
 // Memory only: a page load starts folded, and so does a newly mounted composer.
 let expanded = false;
 
 // The live OpenCode elements, cached between passes of the observer below.
-let bar;
+let mount;
 let dock;
 let form;
 
-// Our bar. It sits directly beside OpenCode's touch bar and holds our quick
-// actions: the color scheme switch leads it, and the composer toggle closes it. It
-// starts empty and stays hidden by CSS until folding applies, so the app never
-// sees an empty strip on a desktop or the landing screen.
+// Our bar. It lives in the shell's bottom slot and holds our quick actions: the
+// color scheme switch leads it, and the composer toggle closes it. It starts
+// empty and stays hidden by CSS until folding applies, so the app never sees an
+// empty strip on a desktop or the landing screen.
 const omoBar = document.createElement("div");
 
 omoBar.setAttribute(BAR_ATTRIBUTE, "");
@@ -104,10 +109,10 @@ omoComposerToggle.innerHTML = `
 function apply() {
   const root = document.documentElement;
 
-  // Folding applies wherever a session composer exists. On phones the touch bar
-  // is part of the test; on desktop there is no touch bar, so the dock and its
-  // form are the whole test. The attribute is cleared where neither is present
-  // (landing screen, a dock swapped for a permission prompt).
+  // Folding applies wherever a session composer exists: dock plus form. That is
+  // true on phones and desktops; the desktop header toggle drives it there. The
+  // attribute is cleared where neither is present (landing screen, a dock swapped
+  // for a permission prompt).
   const applies = !!form?.isConnected && !!dock?.isConnected;
 
   if (!applies) {
@@ -115,15 +120,14 @@ function apply() {
     return;
   }
 
-  // Mobile only: the one toggle moves between our bar and theirs, so leave it
-  // alone when no touch bar is on screen (desktop has the header toggle instead).
-  if (bar?.isConnected) {
-    const label = expanded ? "Collapse composer" : "Open composer";
-    const home = expanded ? bar : omoBar;
+  // The toggle lives in our bar in both states. Their bar may appear while
+  // composing; our bar and its collapse control stay put.
+  const home = omoBar;
 
-    if (omoComposerToggle.parentElement !== home) home.append(omoComposerToggle);
-    if (omoComposerToggle.getAttribute("aria-label") !== label) omoComposerToggle.setAttribute("aria-label", label);
-  }
+  if (home.isConnected && omoComposerToggle.parentElement !== home) home.append(omoComposerToggle);
+
+  const label = expanded ? "Collapse composer" : "Open composer";
+  if (omoComposerToggle.getAttribute("aria-label") !== label) omoComposerToggle.setAttribute("aria-label", label);
 
   // Desktop: the header toggle wears the open state as a pressed segment, the
   // same `aria-pressed` the scheme segments use, so one attribute paints both.
@@ -342,11 +346,8 @@ function reconcile() {
   // on a desktop, which has no bar at all.
   syncColorSchemeGroup();
 
-  if (!bar?.isConnected) bar = document.querySelector(TOUCH_BAR);
-
   // The session dock exists on phones and desktops alike; it is what folding
-  // needs. Fetch it before the bar branch so a desktop (no touch bar) still
-  // reaches apply() below.
+  // needs. Fetch it before apply() below so a desktop still reaches folding.
   if (!dock?.isConnected) dock = document.querySelector(SESSION_DOCK);
 
   // No dock: the landing screen, whose centered composer is none of our business.
@@ -365,32 +366,30 @@ function reconcile() {
     expanded = false;
   }
 
-  // Our bar parks right before theirs, only where a touch bar exists. Desktop
-  // has none, so the bar is dropped and the header toggle does the job instead.
-  if (bar) {
-    // Keep our bar parked right before theirs. OpenCode re-portals the touch bar
-    // on navigation, which would strand our bar wherever it was, so we re-anchor
-    // it each pass. The guard makes a no-op pass touch no DOM at all.
-    if (omoBar.parentElement !== bar.parentElement || omoBar.nextElementSibling !== bar) bar.before(omoBar);
+  // Our bar lives in the shell's bottom slot, the same home as OpenCode's touch
+  // bar, so it stays put while that bar comes and goes. Desktops have the slot
+  // too, but folding there is driven by the header toggle, so skip our bar.
+  if (!mount?.isConnected) mount = document.querySelector(TOUCH_BAR_MOUNT);
 
-    // The color scheme switch leads our bar and the composer prompt keeps the end.
-    // Prepending a node that already leads is still a move, so guard it like the
-    // anchor above.
+  if (TOUCH.matches && mount) {
+    if (omoBar.parentElement !== mount) mount.append(omoBar);
+
+    // The color scheme switch leads our bar; the toggle is placed by apply().
     if (omoBar.firstElementChild !== barGroup) omoBar.prepend(barGroup);
   } else {
     omoBar.remove();
   }
 
-  // apply() puts the mobile toggle in whichever bar the state calls for, and
-  // paints the desktop toggle's pressed state.
+  // Their bar mounts only while the user composes. Our bar does not depend on it,
+  // so there is nothing to re-home here.
   apply();
 }
 
-// Only a few changes matter: the header arriving or leaving, the bar arriving or
-// leaving, the dock mounting or unmounting, and the form being replaced. Every
+// Only a few changes matter: the header arriving or leaving, the shell slot
+// arriving, the dock mounting or unmounting, and the form being replaced. Every
 // streamed token is ignored, so the timeline can mutate as much as it likes
 // without costing us a scan.
-const MIGHT_MATTER = `${HEADER_TITLE}, ${TOUCH_BAR}, ${SESSION_DOCK}, ${COMPOSER}`;
+const MIGHT_MATTER = `${HEADER_TITLE}, ${TOUCH_BAR_MOUNT}, ${SESSION_DOCK}, ${COMPOSER}`;
 
 function mightMatter(records) {
   return records.some((record) =>
@@ -404,6 +403,10 @@ function mightMatter(records) {
 new MutationObserver((records) => {
   if (mightMatter(records)) reconcile();
 }).observe(document.documentElement, { childList: true, subtree: true });
+
+// Rotating a tablet or plugging in a mouse flips the pointer query, so re-home
+// the bar when it changes.
+TOUCH.addEventListener("change", reconcile);
 
 // ---------------------------------------------------------------------------
 // Enter adds a line, Shift+Enter sends
