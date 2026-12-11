@@ -1,6 +1,6 @@
 # Selectors — OpenCode web UI
 
-Anchors are file:line in `opencode/` (branch `dev`, package version `2.4.1`). Line numbers drift; if one misses, grep the selector.
+Anchors are file:line in `opencode/` (branch `dev`, package version `2.5.1`). Line numbers drift; if one misses, grep the selector.
 
 ## Header
 
@@ -55,13 +55,19 @@ Anchor: `session/composer/spring-height.tsx:306`, `session/composer/session-comp
 
 ### `[data-slot="composer-touch-bar"]`
 
-The phone action bar. Coarse pointers only.
+The phone action bar. Coarse pointers only. It mounts while the user is composing or a run is stopping.
 ```jsx
-const touch = createMediaQuery("(hover: none) and (pointer: coarse)")
-<Show when={touch()}> ... <ComposerEditorTouchBar docked /> ... </Show>
+const touchBar = () => touch() && (props.controller.composing() || view.submit.stopping())
+<Show when={touchBar()}> ... <ComposerEditorTouchBar docked /> ... </Show>
 ```
-It portals to `[data-slot="composer-touch-bar-mount"]` in the shell. omo side: its presence is the phone test; desktop never has it.
-Anchor: `composer/editor/editor.tsx:120`, `:586`, `:1642`, `shell/shell.tsx:334`
+It portals to `[data-slot="composer-touch-bar-mount"]` in the shell. omo side: use `matchMedia("(hover: none) and (pointer: coarse)")` for the phone test and the mount for placement.
+Anchor: `composer/editor/editor.tsx:158`, `:672`, `shell/shell.tsx:411`
+
+### `[data-slot="composer-touch-bar-mount"]`
+
+A permanent shell slot at the bottom edge, on desktop and mobile. Holds the portaled touch bar and any other docked bar.
+omo side: append the omo bar here.
+Anchor: `shell/shell.tsx:411`
 
 ## Color scheme
 
