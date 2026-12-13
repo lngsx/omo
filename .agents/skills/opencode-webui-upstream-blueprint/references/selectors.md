@@ -79,3 +79,16 @@ COLOR_SCHEME: "opencode-color-scheme"
 The app reads and writes this key. Settings > Appearance's select is the only other writer.
 omo side: write the key and dispatch a synthetic `storage` event to repaint.
 Anchor: `packages/ui/src/theme/context.tsx:30`, `settings/appearance/appearance.tsx:96`
+
+## Timeline width
+
+### `settings.v3` → `data-timeline-width` → `--container-session`
+
+`general.timelineWidth` inside one JSON blob; `focused` 488px / `comfortable` 744px (default) / `wide` 1000px.
+```ts
+persisted({ key: "settings.v3", sync: true }, …)   // BroadcastChannel: opencode.persist:default:settings.v3
+createEffect(() => document.documentElement.dataset.timelineWidth = timelineWidth())
+```
+Syncs over that channel, not `storage` events. Its listener takes `{ key, newValue }` — `newValue` is the full serialized settings, decoded later — and hydrates the store. External writer: write the blob, post on the channel, set the attribute for instant paint.
+omo side: the header's Timeline width toggle.
+Anchor: `settings/model.tsx:469`, `:527`, `runtime/persistence/persist.ts:85`, `:137`, `packages/ui/src/styles/tailwind/index.css:55`

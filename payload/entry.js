@@ -255,6 +255,90 @@ desktopToggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill=
 desktopToggle.addEventListener("mousedown", (event) => event.preventDefault());
 desktopToggle.addEventListener("click", () => setExpanded(!readExpanded()));
 
+// ---------------------------------------------------------------------------
+// Timeline width toggle (Comfortable / Wide)
+// ---------------------------------------------------------------------------
+
+// The app keeps this setting inside one JSON blob and syncs it over a
+// BroadcastChannel, not `storage` events like the color scheme. So a key write
+// alone is invisible to the running app, and the html attribute alone is undone
+// when the app mounts or its store hydrates. We write all three things below
+// and let each do its job: the blob survives a reload, the channel makes the
+// running app adopt the value (and agree in its Settings page), and the
+// attribute paints immediately even if a future build stops accepting messages.
+const TIMELINE_WIDTH_ATTRIBUTE = "data-omo-timeline-width-toggle";
+
+// Both names are upstream's: the localStorage key and the channel it builds
+// from `{ key: "settings.v3", sync: true }` (no storage namespace means
+// "default").
+const SETTINGS_KEY = "settings.v3";
+const SETTINGS_CHANNEL = "opencode.persist:default:settings.v3";
+
+// The app's whole settings object, or an empty object when the blob is absent or
+// unparsable. Its schema recovers defaults for whatever is missing, so writing a
+// partial object is safe.
+function readSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// Upstream's third value, "focused", is narrower than Comfortable and our button
+// never sets it, so anything that is not "wide" reads as Comfortable. Focused
+// stays reachable from OpenCode's own Settings page.
+function readTimelineWidth() {
+  return readSettings().general?.timelineWidth === "wide" ? "wide" : "comfortable";
+}
+
+// One channel object for the page's lifetime; a broadcast is not delivered back
+// to the object that sent it, only to every other one — including the app's.
+const settingsChannel = new BroadcastChannel(SETTINGS_CHANNEL);
+
+// Write the choice, then paint it. The spread keeps every other setting intact,
+// because the app stores all of them in this one string.
+function setTimelineWidth(width) {
+  const settings = readSettings();
+  const json = JSON.stringify({ ...settings, general: { ...settings.general, timelineWidth: width } });
+
+  localStorage.setItem(SETTINGS_KEY, json);
+
+  // The app's listener accepts a message carrying its own key and a non-empty
+  // newValue, then hydrates its store from it.
+  settingsChannel.postMessage({ key: SETTINGS_KEY, newValue: json });
+
+  // Reached at most 100ms late through the store, too late for a click to feel
+  // instant, so set the attribute the app derives from it ourselves.
+  document.documentElement.dataset.timelineWidth = width;
+
+  syncTimelineWidthToggle();
+}
+
+// Paint the button from the stored preference. `aria-pressed` carries the state
+// for both assistive tech and the CSS, the same attribute the scheme segments
+// use. Written only where it differs, because reconcile calls this on every pass.
+function syncTimelineWidthToggle() {
+  const pressed = String(readTimelineWidth() === "wide");
+
+  if (timelineToggle.getAttribute("aria-pressed") !== pressed) timelineToggle.setAttribute("aria-pressed", pressed);
+}
+
+// The button, as a fifth segment in the header group. Same 24-unit Tabler grid
+// and stroke as the scheme faces, scaled to a 16px box like they are.
+const timelineToggle = document.createElement("button");
+
+timelineToggle.type = "button";
+timelineToggle.setAttribute(TIMELINE_WIDTH_ATTRIBUTE, "");
+timelineToggle.setAttribute("aria-label", "Timeline width");
+timelineToggle.title = "Timeline width";
+timelineToggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M10 12h-7l3 -3"/><path d="M6 15l-3 -3"/><path d="M14 12h7l-3 -3"/><path d="M18 15l3 -3"/><path d="M3 6v-1a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v1"/><path d="M3 18v1a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-1"/></svg>`;
+
+// The same focus trick as every other control here, then flip between the two
+// states we expose.
+timelineToggle.addEventListener("mousedown", (event) => event.preventDefault());
+timelineToggle.addEventListener("click", () => setTimelineWidth(readTimelineWidth() === "wide" ? "comfortable" : "wide"));
+
 // A second composer toggle, fixed at the bottom-right corner. Same state, same
 // handler as the header toggle above; it is only a different home for the same
 // action. The pencil-down face means "composer is open" (press to fold it), the
@@ -280,9 +364,11 @@ floatingToggle.addEventListener("click", () => setExpanded(!readExpanded()));
 const barGroup = createColorSchemeGroup();
 const headerGroup = createColorSchemeGroup();
 
-// The header copy gains the composer toggle at its leading edge; the omo bar
-// copy stays the plain three-segment switch.
+// The header copy gains the composer toggle at its leading edge and the timeline
+// width toggle at its trailing edge; the omo bar copy stays the plain
+// three-segment switch.
 headerGroup.prepend(desktopToggle);
+headerGroup.append(timelineToggle);
 
 const groups = [barGroup, headerGroup];
 
@@ -333,12 +419,20 @@ function syncColorSchemeGroup() {
   }
 }
 
-// The app can change the scheme from its own Settings page, which mutates
-// nothing the observer below watches. Any tap is a chance it happened, so
-// re-read the one key afterwards. Captured rather than bubbled, so a control
-// that stops propagation cannot swallow the trigger; deferred a task, because
-// the app writes the setting inside its own click handler.
-document.addEventListener("click", () => setTimeout(syncColorSchemeGroup, 0), true);
+// The app can change the scheme or the timeline width from its own Settings
+// page, which mutates nothing the observer below watches. Any tap is a chance it
+// happened, so re-read both stored preferences afterwards. Captured rather than
+// bubbled, so a control that stops propagation cannot swallow the trigger;
+// deferred a task, because the app writes the setting inside its own click
+// handler.
+document.addEventListener(
+  "click",
+  () => {
+    setTimeout(syncColorSchemeGroup, 0);
+    setTimeout(syncTimelineWidthToggle, 0);
+  },
+  true,
+);
 
 // The bar and the composer mount long after this payload runs, and they are
 // torn down and rebuilt on navigation, so we look for them on changes instead
@@ -356,8 +450,10 @@ function reconcile() {
 
   // A pass is also the cheapest moment to re-check what the app has stored, and
   // it runs before the composer returns below so the header copy is painted even
-  // on a desktop, which has no bar at all.
+  // on a desktop, which has no bar at all. The width toggle is painted here too,
+  // so a change made from OpenCode's Settings page reaches the button.
   syncColorSchemeGroup();
+  syncTimelineWidthToggle();
 
   // The session dock exists on phones and desktops alike; it is what folding
   // needs. Fetch it before apply() below so a desktop still reaches folding.

@@ -170,13 +170,15 @@ html[data-omo-composer="open"] [data-omo-face="composer"] {
   color: var(--v2-text-text-base, currentColor);
 }
 
-/* ── Desktop composer toggle ─────────────────────────────────────────────────
-   A fourth segment at the leading edge of the header's scheme group. Phones have
-   their own toggle in the omo bar; this one mounts only in the desktop header,
-   which never renders below 768px. It mirrors the scheme segments' frame and
-   states so the row reads as one control. Pressed means the composer is open. */
+/* ── Desktop composer toggle and timeline width toggle ───────────────────────
+   Two standalone segments in the header's group: the composer toggle leads it,
+   the timeline width toggle trails it. Both mirror the scheme segments' frame
+   and states so the row reads as one control: pressed means the composer is open
+   for the first, and wide for the second. Phones never see the header, so both
+   mount only on a desktop. */
 
-[data-omo-desktop-composer-toggle] {
+[data-omo-desktop-composer-toggle],
+[data-omo-timeline-width-toggle] {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -192,13 +194,15 @@ html[data-omo-composer="open"] [data-omo-face="composer"] {
 }
 
 /* Same idle hover as the scheme segments, so the whole row lights up alike. */
-[data-omo-desktop-composer-toggle]:hover {
+[data-omo-desktop-composer-toggle]:hover,
+[data-omo-timeline-width-toggle]:hover {
   background: var(--v2-overlay-simple-overlay-hover, rgb(128 128 128 / 0.12));
   color: var(--v2-text-text-base, currentColor);
 }
 
-/* Composer open: the toggle takes the pressed surface an active segment uses. */
-[data-omo-desktop-composer-toggle][aria-pressed="true"] {
+/* Active state: the toggle takes the pressed surface an active segment uses. */
+[data-omo-desktop-composer-toggle][aria-pressed="true"],
+[data-omo-timeline-width-toggle][aria-pressed="true"] {
   background: var(--v2-background-bg-layer-01, rgb(128 128 128 / 0.12));
   color: var(--v2-text-text-base, currentColor);
 }
